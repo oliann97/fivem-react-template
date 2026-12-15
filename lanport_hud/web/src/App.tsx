@@ -60,7 +60,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    void fetchNui('lanport_hud:ready')
+    void fetchNui('ready')
   }, [])
 
   // 仅本地 dev 预览用假数据；构建产物里不注入任何 mock，游戏内一律走真实 NUI 消息

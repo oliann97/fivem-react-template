@@ -36,13 +36,14 @@ const state: HudState = {
 const sent: Partial<Record<keyof HudPatch, string>> = {}
 const statuses: Partial<Record<StatusKey, number>> = {}
 
-let nuiReady = false
 let cashDirty = true
 let lastCashRead = 0
 let voiceCheckedAt = 0
 let voiceAvailable = false
 let statusCheckedAt = 0
+let lastFullPush = 0
 const STATUS_POLL_MS = 1000
+const FULL_PUSH_MS = 2000
 let syncAttempts = 0
 
 function resourceExport<T>(resource: string, name: string): T | null {
@@ -57,8 +58,6 @@ function resourceExport<T>(resource: string, name: string): T | null {
 }
 
 function push(patch: HudPatch, force = false): void {
-  if (!nuiReady) return
-
   const changed: Record<string, unknown> = {}
   for (const key of Object.keys(patch) as (keyof HudPatch)[]) {
     const value = patch[key]
@@ -74,8 +73,22 @@ function push(patch: HudPatch, force = false): void {
 }
 
 function pushVisibility(): void {
-  if (!nuiReady) return
   SendNuiMessage(JSON.stringify({ type: 'hud:visible', data: state.visible }))
+}
+
+/** 整包重发：NUI 可能在客户端首次推送之后才加载完成，靠它兜底。 */
+function pushAll(): void {
+  pushVisibility()
+  push(
+    {
+      identity: state.identity,
+      money: state.money,
+      vitals: state.vitals,
+      voice: state.voice,
+      vehicle: state.vehicle,
+    },
+    true,
+  )
 }
 
 /**
@@ -189,6 +202,12 @@ function sample(): void {
   state.voice = readVoice()
   state.vehicle = readVehicle()
 
+  if (now - lastFullPush >= FULL_PUSH_MS) {
+    lastFullPush = now
+    pushAll()
+    return
+  }
+
   push({
     money: state.money,
     vitals: state.vitals,
@@ -208,10 +227,9 @@ function syncLoop(): void {
   requestSnapshot()
 }
 
-RegisterNuiCallback(`${RESOURCE}:ready`, (_data: unknown, cb: (response: unknown) => void) => {
-  nuiReady = true
-  pushVisibility()
-  if (state.identity) push({ identity: state.identity, money: state.money }, true)
+// NUI 请求地址是 https://<resource>/ready，回调名不能带资源前缀
+RegisterNuiCallback('ready', (_data: unknown, cb: (response: unknown) => void) => {
+  pushAll()
   cb({ ok: true })
 })
 
