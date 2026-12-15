@@ -41,6 +41,8 @@ let cashDirty = true
 let lastCashRead = 0
 let voiceCheckedAt = 0
 let voiceAvailable = false
+let statusCheckedAt = 0
+const STATUS_POLL_MS = 1000
 let syncAttempts = 0
 
 function resourceExport<T>(resource: string, name: string): T | null {
@@ -76,15 +78,26 @@ function pushVisibility(): void {
   SendNuiMessage(JSON.stringify({ type: 'hud:visible', data: state.visible }))
 }
 
+/**
+ * ox_core 没有给其它资源暴露 status 的复制 statebag，也没有可安全监听的 net 事件：
+ * 状态值只存在于 ox_core 客户端的 PlayerSingleton 私有字段里，官方对外入口是
+ * exports.ox_core:CallPlayer('getStatuses')。这里按 1s 轮询（与 ox_core 自身
+ * UpdateStatuses 的 1s 节拍一致），并且只在 HUD 可见、角色已载入时读取。
+ */
 function readStatuses(): void {
   const callPlayer = resourceExport<CallPlayer>('ox_core', 'CallPlayer')
   const values = callPlayer?.('getStatuses')
-  if (!values || typeof values !== 'object') return
+
+  if (!values || typeof values !== 'object') {
+    for (const key of STATUS_KEYS) delete statuses[key]
+    return
+  }
 
   const bag = values as Record<string, unknown>
   for (const key of STATUS_KEYS) {
     const value = bag[key]
     if (typeof value === 'number' && Number.isFinite(value)) statuses[key] = value
+    else delete statuses[key]
   }
 }
 
@@ -165,6 +178,12 @@ function readVehicle(): HudVehicle {
 function sample(): void {
   if (!state.visible) return
 
+  const now = GetGameTimer()
+  if (now - statusCheckedAt >= STATUS_POLL_MS) {
+    statusCheckedAt = now
+    readStatuses()
+  }
+
   state.money = { cash: readCash(), bank: state.money.bank }
   state.vitals = readVitals()
   state.voice = readVoice()
@@ -202,6 +221,7 @@ onNet(`${RESOURCE}:sync`, (data: HudSync) => {
 
   state.identity = { name: identity.name, stateId: identity.stateId, serverId: identity.serverId }
   readStatuses()
+  statusCheckedAt = GetGameTimer()
   state.money = { cash: readCash(true), bank: typeof data.bank === 'number' ? data.bank : null }
 
   push({ identity: state.identity, money: state.money }, true)
@@ -229,18 +249,11 @@ on('playerSpawned', () => {
   requestSnapshot()
 })
 
-// ox_core 状态值（服务端 setStatus → ox:setPlayerStatus 网络事件）
-on('ox:setPlayerStatus', (key: string, value: number) => {
-  if (!STATUS_KEYS.includes(key as StatusKey)) return
-  if (typeof value !== 'number' || !Number.isFinite(value)) return
-  statuses[key as StatusKey] = value
-})
-
-// 背包变化时重读现金，不做轮询
-on('ox_inventory:updateSlots', () => {
+// 背包变化时重读现金，不做轮询（这两个是 ox_inventory 服务端下发的 net 事件，必须用 onNet）
+onNet('ox_inventory:updateSlots', () => {
   cashDirty = true
 })
-on('ox_inventory:itemNotify', () => {
+onNet('ox_inventory:itemNotify', () => {
   cashDirty = true
 })
 

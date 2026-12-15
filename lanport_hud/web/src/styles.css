@@ -23,7 +23,8 @@ body,
   padding: 0;
   width: 100%;
   height: 100%;
-  background: transparent;
+  background: transparent !important;
+  background-color: transparent !important;
   overflow: hidden;
   user-select: none;
   pointer-events: none;
@@ -37,6 +38,7 @@ body,
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   color: var(--ink);
+  background: transparent;
   pointer-events: none;
   animation: hud-in 0.22s ease both;
 }

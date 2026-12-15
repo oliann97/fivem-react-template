@@ -63,9 +63,9 @@ export default function App() {
     void fetchNui('lanport_hud:ready')
   }, [])
 
-  // 浏览器预览用假数据，进游戏后走真实 NUI 消息
+  // 仅本地 dev 预览用假数据；构建产物里不注入任何 mock，游戏内一律走真实 NUI 消息
   useEffect(() => {
-    if (!isEnvBrowser()) return
+    if (!import.meta.env.DEV || !isEnvBrowser()) return
 
     setState({
       visible: true,

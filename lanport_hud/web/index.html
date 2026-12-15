@@ -5,19 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lanport HUD</title>
     <style>
+      /* CEF 里 NUI 是完全叠层：html/body/#root 必须保持透明，
+         不要写 color-scheme（会让浏览器绘制不透明画布盖住游戏画面）。 */
       html,
-      body {
+      body,
+      #root {
         margin: 0;
         padding: 0;
         width: 100%;
         height: 100%;
+        background: transparent !important;
+        background-color: transparent !important;
+        border: 0;
         overflow: hidden;
-        background: transparent;
-        color-scheme: dark;
-      }
-      #root {
-        width: 100%;
-        height: 100%;
+        pointer-events: none;
+        user-select: none;
       }
     </style>
   </head>
