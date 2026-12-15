@@ -12,9 +12,25 @@ import {
 } from '../shared/types'
 
 const RESOURCE = 'lanport_hud'
+const VERSION = '1.1.0'
 const TICK_MS = 100
 const STATUS_KEYS = ['hunger', 'thirst', 'stress'] as const
 type StatusKey = (typeof STATUS_KEYS)[number]
+
+console.log(`[${RESOURCE}] client script loaded v${VERSION}`)
+
+// NUI 回调必须最先注册：后面任何初始化（exports/onNet/定时器）抛错都不能影响它
+try {
+  console.log(`[${RESOURCE}] registering nui callback: ready`)
+  RegisterNuiCallback('ready', (_data: unknown, cb: (response: unknown) => void) => {
+    console.log(`[${RESOURCE}] NUI ready callback hit`)
+    pushAll()
+    cb({ ok: true })
+  })
+  console.log(`[${RESOURCE}] nui callback registered: ready`)
+} catch (error) {
+  console.error(`[${RESOURCE}] failed to register nui callback ready: ${String(error)}`)
+}
 
 /** tgiann-voice 客户端导出（只用到电台说话状态）。 */
 type IsRadioTalking = () => boolean
@@ -227,11 +243,6 @@ function syncLoop(): void {
   requestSnapshot()
 }
 
-// NUI 请求地址是 https://<resource>/ready，回调名不能带资源前缀
-RegisterNuiCallback('ready', (_data: unknown, cb: (response: unknown) => void) => {
-  pushAll()
-  cb({ ok: true })
-})
 
 onNet(`${RESOURCE}:sync`, (data: HudSync) => {
   const identity = data?.identity
@@ -275,17 +286,26 @@ onNet('ox_inventory:itemNotify', () => {
   cashDirty = true
 })
 
-RegisterCommand(
-  'hud',
-  () => {
-    state.visible = !state.visible
-    pushVisibility()
-    if (state.visible) sample()
-  },
-  false,
-)
+// 其余初始化统一兜底：任何一步抛错都不影响上面的 NUI 回调注册
+try {
+  RegisterCommand(
+    'hud',
+    () => {
+      state.visible = !state.visible
+      pushVisibility()
+      if (state.visible) sample()
+    },
+    false,
+  )
 
-setInterval(sample, TICK_MS)
-setInterval(syncLoop, 1500)
-syncAttempts = 0
-requestSnapshot()
+  setInterval(sample, TICK_MS)
+  setInterval(syncLoop, 1500)
+  syncAttempts = 0
+  requestSnapshot()
+
+  // 给服务端留一条“客户端脚本确实执行了”的日志线索
+  emitNet(`${RESOURCE}:boot`, VERSION)
+  console.log(`[${RESOURCE}] client init done`)
+} catch (error) {
+  console.error(`[${RESOURCE}] client init failed: ${String(error)}`)
+}

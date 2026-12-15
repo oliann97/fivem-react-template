@@ -8,7 +8,7 @@ import {
   HudState,
 } from '../../src/shared/types'
 import { useNuiEvent } from './hooks/useNuiEvent'
-import { fetchNui, isEnvBrowser } from './lib/nui'
+import { fetchNui, isEnvBrowser, parentResource } from './lib/nui'
 
 const VOICE_MODES = ['Whisper', 'Normal', 'Shout'] as const
 
@@ -59,8 +59,36 @@ export default function App() {
     return () => window.removeEventListener('resize', apply)
   }, [])
 
+  // ready 只用来触发一次整包推送；即便回调没注册（404）也不能影响 HUD 显示
   useEffect(() => {
-    void fetchNui('ready')
+    let cancelled = false
+    const delays = [0, 600, 1500, 3000, 6000]
+    let index = 0
+
+    console.log('[lanport_hud] parent resource =', parentResource())
+
+    const attempt = (): void => {
+      if (cancelled || index >= delays.length) return
+      const delay = delays[index]
+      const isLast = index === delays.length - 1
+      index += 1
+
+      window.setTimeout(async () => {
+        if (cancelled) return
+        const result = await fetchNui<{ ok?: boolean }>('ready', {}, !isLast)
+        if (result?.ok) {
+          console.log('[lanport_hud] nui ready ack')
+          return
+        }
+        if (isLast) console.error('[lanport_hud] nui ready failed after retries; HUD still driven by client pushes')
+        attempt()
+      }, delay)
+    }
+
+    attempt()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // 仅本地 dev 预览用假数据；构建产物里不注入任何 mock，游戏内一律走真实 NUI 消息

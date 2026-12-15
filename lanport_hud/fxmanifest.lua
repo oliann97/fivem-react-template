@@ -4,7 +4,7 @@ game 'gta5'
 name 'lanport_hud'
 author '岚港 RP'
 description '岚港 RP HUD (ox_core + ox_inventory + tgiann-voice)'
-version '1.0.0'
+version '1.1.0'
 
 node_version '22'
 

@@ -198,6 +198,12 @@ async function refreshBalances(): Promise<void> {
   }
 }
 
+// 客户端脚本加载成功的服务端证据（进服后可在服务端日志看到）
+onNet(`${RESOURCE}:boot`, (version: string) => {
+  const source = eventSource()
+  if (source) console.log(`[${RESOURCE}] client script loaded on player ${source} (v${String(version)})`)
+})
+
 // 客户端（角色载入/重生后）请求快照
 onNet(`${RESOURCE}:snapshot`, async () => {
   const source = Number(eventSource())
@@ -227,4 +233,18 @@ setInterval(() => {
   void refreshBalances()
 }, RECONCILE_MS)
 
+// 启动时自检：让引擎回显 manifest 里实际登记的客户端脚本与 ui_page，便于排查“脚本没加载”
+const metaCount = (field: string): number => {
+  const total = GetNumResourceMetadata(RESOURCE, field)
+  return typeof total === 'number' && total > 0 ? total : 0
+}
+const metaList = (field: string): string[] => {
+  const list: string[] = []
+  for (let index = 0; index < metaCount(field); index += 1) {
+    list.push(String(GetResourceMetadata(RESOURCE, field, index) ?? ''))
+  }
+  return list
+}
+
+console.log(`[${RESOURCE}] manifest check | client_scripts=${JSON.stringify(metaList('client_script'))} | server_scripts=${JSON.stringify(metaList('server_script'))} | ui_page=${JSON.stringify(metaList('ui_page'))}`)
 console.log(`[${RESOURCE}] server ready (bank via ox_core accounts, reconcile ${RECONCILE_MS}ms)`)
