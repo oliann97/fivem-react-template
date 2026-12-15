@@ -1,0 +1,19 @@
+{
+  "name": "lanport_hud",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lanport RP HUD for FiveM GTA V Enhanced (ox_core + ox_inventory + tgiann-voice)",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "build:web": "npm --prefix web run build",
+    "dist": "npm run build && npm run build:web"
+  },
+  "devDependencies": {
+    "@citizenfx/client": "latest",
+    "@citizenfx/server": "latest",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
